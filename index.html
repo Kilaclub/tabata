@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tabata">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ff3b1f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Timer Tabata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, sport: direct, loud only where it counts
+   IDEA the gym wall interval clock: big digits, a colour field per phase
+   PICTURE the live countdown ring filling the screen, and a strip of every segment of the session
+   COLOUR white / near-black ground; signal red for work, cobalt for rest, amber for get-ready, teal for the long rest
+   TYPE Barlow Condensed 800 for digits and titles + Barlow for text
+   LAYOUT setup: title + total, one column of steppers, big start bar pinned at the bottom; run: full colour field, ring centred, controls under it */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#101215,#f3f4f6);--mute:light-dark(#5d636b,#9aa1ab);--line:light-dark(#e4e6ea,#262b33);--card:light-dark(#f4f5f7,#171b22);--work:#ff3b1f;--rest:#1f5bff;--prep:#ffb400;--long:#00a3a3}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+.num{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#setup{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font:800 44px/1.05 "Barlow Condensed",sans-serif;letter-spacing:-.01em;margin:0}
+.tot{text-align:right;color:var(--mute);font-size:14px}
+.tot b{display:block;color:var(--ink);font:800 34px/1 "Barlow Condensed",sans-serif}
+.presets{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:0 -16px 14px;padding-inline:16px;scrollbar-width:none}
+.presets button{flex:none;border:1.5px solid var(--line);background:none;border-radius:999px;padding:9px 14px;font-weight:600;font-size:15px;min-height:44px}
+.presets button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 10px 10px 16px;border-left:6px solid var(--c,var(--line))}
+.row .lab{font-weight:700;font-size:17px}
+.row .sub{display:block;color:var(--mute);font-size:13px;font-weight:500}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:52px;height:52px;border-radius:14px;border:0;background:var(--bg);font-size:28px;font-weight:600;line-height:1;box-shadow:inset 0 0 0 1.5px var(--line)}
+.step button:active{transform:scale(.94);background:var(--line)}
+.step .v{width:86px;text-align:center;font-size:34px;line-height:1}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-radius:16px;padding:12px 16px;margin-top:10px;font-weight:700;font-size:17px;cursor:pointer}
+.tog .sub{display:block;color:var(--mute);font-size:13px;font-weight:500}
+.tog input{appearance:none;-webkit-appearance:none;flex:none;width:58px;height:34px;border-radius:17px;background:var(--line);position:relative;margin:0;cursor:pointer;transition:background .2s}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.tog input:checked{background:var(--work)}
+.tog input:checked::after{transform:translateX(24px)}
+.tog input:focus-visible{outline:3px solid var(--work);outline-offset:2px}
+.go{position:sticky;bottom:0;margin-top:auto;padding:16px 0 calc(env(safe-area-inset-bottom,0px) + 16px);background:linear-gradient(transparent,var(--bg) 30%)}
+.go button{width:100%;min-height:64px;border:0;border-radius:18px;background:var(--work);color:#fff;font:800 28px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.go button:active{filter:brightness(.9)}
+.note{color:var(--mute);font-size:13px;text-align:center;margin:10px 0 0}
+#run{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:var(--ph);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);transition:background .35s}
+#run.show{display:flex}
+#run[data-p=work]{--ph:var(--work)}#run[data-p=rest]{--ph:var(--rest)}#run[data-p=prep]{--ph:#e29a00}#run[data-p=long]{--ph:#008a8a}#run[data-p=done]{--ph:#101215}
+.top{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.ph{font:800 clamp(34px,10vw,52px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.cnt{font-size:16px;font-weight:600;text-align:right;opacity:.92}
+.cnt b{font:800 28px/1 "Barlow Condensed",sans-serif;display:block}
+.dial{position:relative;width:min(84vw,52vh,440px);aspect-ratio:1}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.dial .t{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.dial .big{font-size:clamp(96px,30vw,190px);line-height:.9}
+.dial .nx{font-size:16px;font-weight:600;opacity:.9;margin-top:6px}
+#run.pulse .big{animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(1.12)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#run.pulse .big{animation:none}#run{transition:none}}
+.strip{width:100%;max-width:560px;display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.18)}
+.strip i{display:block;height:100%;background:rgba(255,255,255,.35)}
+.strip i.w{background:rgba(255,255,255,.75)}
+.strip i.past{background:rgba(0,0,0,.28)}
+.strip i.now{background:#fff}
+.meta{width:100%;max-width:560px;display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-top:8px;opacity:.92}
+.ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:560px;margin-top:14px}
+.ctl button{min-height:64px;border-radius:18px;border:0;background:rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:17px}
+.ctl button.main{background:#fff;color:var(--ph);font-size:20px}
+.ctl button:active{transform:scale(.97)}
+@media(max-height:640px){.dial{width:min(78vw,46vh)}.ctl button{min-height:54px}}
+</style>
+</head>
+<body>
+<main id="setup">
+  <header>
+    <h1>Timer Tabata</h1>
+    <div class="tot">Durée totale<b class="num" id="total">0:00</b></div>
+  </header>
+  <div class="presets" id="presets"></div>
+  <div class="rows" id="rows"></div>
+  <label class="tog" for="voice"><span>Annonce vocale<span class="sub">Une voix dit chaque phase et la série</span></span><input type="checkbox" id="voice" checked></label>
+  <div class="go">
+    <button id="start">Démarrer</button>
+    <p class="note">Bips à 3, 2, 1 secondes. Coupe le mode silencieux pour entendre le son. Réglages gardés sur cet appareil.</p>
+  </div>
+</main>
+
+<section id="run" data-p="prep" aria-live="polite">
+  <div class="top">
+    <div class="ph" id="ph">Prêt</div>
+    <div class="cnt"><b class="num" id="cntR">1/8</b><span id="cntC">Cycle 1/1</span></div>
+  </div>
+  <div class="dial">
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="7"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"/></svg>
+    <div class="t"><div class="big num" id="big">10</div><div class="nx" id="nx">Ensuite : travail</div></div>
+  </div>
+  <div style="width:100%;max-width:560px">
+    <div class="strip" id="strip"></div>
+    <div class="meta"><span>Écoulé <span class="num" id="el">0:00</span></span><span>Reste <span class="num" id="rm">0:00</span></span></div>
+    <div class="ctl">
+      <button id="bStop">Arrêter</button>
+      <button id="bPause" class="main">Pause</button>
+      <button id="bSkip">Passer</button>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const F=[
+  {k:'prep',l:'Préparation',s:'Avant la 1re série',c:'var(--prep)',t:1,min:0,max:120,st:5},
+  {k:'work',l:'Travail',s:'Effort par série',c:'var(--work)',t:1,min:5,max:600,st:5},
+  {k:'rest',l:'Repos',s:'Entre les séries',c:'var(--rest)',t:1,min:0,max:600,st:5},
+  {k:'rounds',l:'Séries',s:'Par cycle',c:'var(--ink)',t:0,min:1,max:50,st:1},
+  {k:'cycles',l:'Cycles',s:'Nombre de blocs',c:'var(--ink)',t:0,min:1,max:20,st:1},
+  {k:'long',l:'Repos entre cycles',s:'Récupération longue',c:'var(--long)',t:1,min:0,max:900,st:15}
+];
+const P=[
+  {n:'Tabata 20/10 × 8',v:{prep:10,work:20,rest:10,rounds:8,cycles:1,long:60}},
+  {n:'Tabata × 4 cycles',v:{prep:10,work:20,rest:10,rounds:8,cycles:4,long:60}},
+  {n:'HIIT 40/20',v:{prep:10,work:40,rest:20,rounds:10,cycles:1,long:60}},
+  {n:'45/15 × 3',v:{prep:10,work:45,rest:15,rounds:6,cycles:3,long:90}},
+  {n:'Gainage 30/30',v:{prep:10,work:30,rest:30,rounds:6,cycles:2,long:60}}
+];
+let S={...P[0].v};
+try{const x=JSON.parse(localStorage.getItem('tabata-v1'));if(x)S={...S,...x}}catch(e){}
+const $=id=>document.getElementById(id);
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
+const fv=(f,v)=>f.t?fmt(v):String(v);
+const save=()=>{try{localStorage.setItem('tabata-v1',JSON.stringify(S))}catch(e){}};
+
+function plan(){
+  const a=[];
+  if(S.prep>0)a.push({p:'prep',d:S.prep,r:1,c:1});
+  for(let c=1;c<=S.cycles;c++){
+    for(let r=1;r<=S.rounds;r++){
+      a.push({p:'work',d:S.work,r,c});
+      const lastR=r===S.rounds,lastC=c===S.cycles;
+      if(lastR&&lastC)break;
+      if(lastR&&S.long>0)a.push({p:'long',d:S.long,r,c});
+      else if(S.rest>0)a.push({p:'rest',d:S.rest,r,c});
+    }
+  }
+  return a;
+}
+
+function renderRows(){
+  $('rows').innerHTML=F.map(f=>`<div class="row" style="--c:${f.c}"><div class="lab">${f.l}<span class="sub">${f.s}</span></div><div class="step"><button data-k="${f.k}" data-d="-1" aria-label="Moins">−</button><div class="v num" id="v-${f.k}">${fv(f,S[f.k])}</div><button data-k="${f.k}" data-d="1" aria-label="Plus">+</button></div></div>`).join('');
+  $('presets').innerHTML=P.map((p,i)=>`<button data-i="${i}">${p.n}</button>`).join('');
+  refresh();
+}
+function refresh(){
+  F.forEach(f=>{$('v-'+f.k).textContent=fv(f,S[f.k])});
+  $('total').textContent=fmt(plan().reduce((t,s)=>t+s.d,0));
+  const on=P.findIndex(p=>Object.keys(p.v).every(k=>p.v[k]===S[k]));
+  document.querySelectorAll('#presets button').forEach((b,i)=>b.classList.toggle('on',i===on));
+  $('rows').querySelector('.row:last-child').style.opacity=S.cycles>1?1:.45;
+}
+function bump(k,d){
+  const f=F.find(x=>x.k===k);
+  const st=f.t&&k!=='long'&&(d>0?S[k]>=120:S[k]>120)?15:f.st;
+  S[k]=Math.min(f.max,Math.max(f.min,S[k]+d*st));save();refresh();
+}
+let hold=null,holdN=0;
+const endHold=()=>{clearTimeout(hold);hold=null};
+$('rows').addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button[data-k]');if(!b)return;
+  e.preventDefault();const k=b.dataset.k,d=+b.dataset.d;bump(k,d);holdN=0;
+  const rep=()=>{holdN++;bump(k,d);hold=setTimeout(rep,holdN>8?50:110)};
+  hold=setTimeout(rep,420);
+});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('rows').addEventListener(t,endHold));
+$('rows').addEventListener('keydown',e=>{const b=e.target.closest('button[data-k]');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();bump(b.dataset.k,+b.dataset.d)}});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S={...P[+b.dataset.i].v};save();refresh()});
+
+/* audio */
+let ac=null;
+function beep(f=880,d=.12,v=.35){
+  if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+  o.type='square';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02);
+}
+/* voice */
+const SY=window.speechSynthesis;let frVoice=null;
+const pickVoice=()=>{try{const v=SY.getVoices();frVoice=v.find(x=>/^fr[-_]FR/i.test(x.lang)&&x.localService)||v.find(x=>/^fr/i.test(x.lang))||null}catch(e){}};
+if(SY){pickVoice();try{SY.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+const vEl=$('voice');
+try{const vs=localStorage.getItem('tabata-voice');if(vs!==null)vEl.checked=vs==='1'}catch(e){}
+if(!SY){vEl.checked=false;vEl.disabled=true;vEl.closest('.tog').querySelector('.sub').textContent='Non disponible sur ce navigateur'}
+vEl.addEventListener('change',()=>{try{localStorage.setItem('tabata-voice',vEl.checked?'1':'0')}catch(e){}});
+function say(t){
+  if(!SY||!vEl.checked)return;
+  try{SY.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';if(frVoice)u.voice=frVoice;u.rate=1.05;u.volume=1;SY.speak(u)}catch(e){}
+}
+function announce(s,n){
+  if(!s){say('Terminé. Bravo !');return}
+  if(s.p==='prep')say('Préparez-vous');
+  else if(s.p==='work'){
+    const last=s.r===S.rounds;
+    const head=s.r===1&&S.cycles>1?'Cycle '+s.c+'. ':'';
+    say(head+'Travail ! '+(last?'Dernière série':'Série '+s.r+' sur '+S.rounds));
+  }
+  else if(s.p==='rest')say('Repos');
+  else if(s.p==='long')say('Récupération. Prochain cycle : '+(s.c+1)+' sur '+S.cycles);
+}
+const phaseBeep=p=>{if(p==='work'){beep(1320,.45,.4)}else if(p==='done'){beep(990,.2);setTimeout(()=>beep(1320,.2),220);setTimeout(()=>beep(1760,.5),440)}else beep(660,.45,.4)};
+
+/* run */
+const L={prep:'Prêt',work:'Travail',rest:'Repos',long:'Récup',done:'Terminé'};
+let seq=[],i=0,segStart=0,paused=false,pauseAt=0,raf=0,lastSec=-1,wake=null;
+const stripEl=$('strip'),arc=$('arc');
+function drawStrip(){
+  const tot=seq.reduce((t,s)=>t+s.d,0);
+  stripEl.innerHTML=seq.map((s,j)=>`<i class="${s.p==='work'?'w':''} ${j<i?'past':''} ${j===i?'now':''}" style="flex:${s.d/tot}"></i>`).join('');
+}
+function enter(j){
+  i=j;segStart=performance.now();lastSec=-1;
+  const run=$('run');
+  if(i>=seq.length){run.dataset.p='done';$('ph').textContent=L.done;$('big').textContent='Bravo';$('big').style.fontSize='clamp(64px,20vw,120px)';$('nx').textContent=fmt(seq.reduce((t,s)=>t+s.d,0))+' d’effort et de repos';arc.style.strokeDashoffset=0;$('bPause').textContent='Recommencer';$('rm').textContent='0:00';drawStrip();phaseBeep('done');announce(null);cancelAnimationFrame(raf);return}
+  $('big').style.fontSize='';
+  const s=seq[i];run.dataset.p=s.p;$('ph').textContent=L[s.p];
+  $('cntR').textContent=s.r+'/'+S.rounds;$('cntC').textContent='Cycle '+s.c+'/'+S.cycles;
+  const n=seq[i+1];$('nx').textContent=n?'Ensuite : '+L[n.p].toLowerCase()+' '+fmt(n.d):'Dernière série';
+  drawStrip();if(j>0||s.p!=='prep')phaseBeep(s.p);announce(s);
+  run.classList.remove('pulse');void run.offsetWidth;run.classList.add('pulse');
+}
+function tick(){
+  if(paused||i>=seq.length)return;
+  const s=seq[i],el=(performance.now()-segStart)/1000,left=s.d-el;
+  if(left<=0){enter(i+1);raf=requestAnimationFrame(tick);return}
+  const sec=Math.ceil(left);
+  if(sec!==lastSec){
+    lastSec=sec;$('big').textContent=sec>=60?fmt(sec):sec;
+    if(sec<=3&&sec>=1&&s.d>3)beep(880,.12,.3);
+    const done=seq.slice(0,i).reduce((t,x)=>t+x.d,0)+(s.d-sec),tot=seq.reduce((t,x)=>t+x.d,0);
+    $('el').textContent=fmt(done);$('rm').textContent=fmt(tot-done);
+  }
+  arc.style.strokeDashoffset=1-left/s.d;
+  raf=requestAnimationFrame(tick);
+}
+async function lock(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){wake=null}}
+function start(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){ac=null}
+  beep(1,.01,.001);
+  if(SY&&vEl.checked){try{pickVoice();const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY.speak(u)}catch(e){}}
+  seq=plan();paused=false;$('bPause').textContent='Pause';
+  $('run').classList.add('show');lock();enter(0);if(seq[0].p==='prep')beep(660,.2,.3);
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
+}
+function stop(){cancelAnimationFrame(raf);try{SY&&SY.cancel()}catch(e){}$('run').classList.remove('show');try{wake?.release()}catch(e){}wake=null}
+$('start').addEventListener('click',start);
+$('bStop').addEventListener('click',stop);
+$('bSkip').addEventListener('click',()=>{if(i<seq.length){paused=false;$('bPause').textContent='Pause';enter(i+1);cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}});
+$('bPause').addEventListener('click',()=>{
+  if(i>=seq.length){start();return}
+  if(!paused){paused=true;pauseAt=performance.now();$('bPause').textContent='Reprendre';cancelAnimationFrame(raf)}
+  else{paused=false;segStart+=performance.now()-pauseAt;$('bPause').textContent='Pause';raf=requestAnimationFrame(tick)}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('run').classList.contains('show'))lock()});
+document.addEventListener('keydown',e=>{if(!$('run').classList.contains('show'))return;if(e.key===' '){e.preventDefault();$('bPause').click()}if(e.key==='Escape')stop();if(e.key==='ArrowRight')$('bSkip').click()});
+renderRows();
+}
+</script>
+<script>
+if('serviceWorker' in navigator){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
